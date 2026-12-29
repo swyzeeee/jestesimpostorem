@@ -127,6 +127,7 @@ li{background:#15122f;border-radius:14px;padding:12px 16px;display:flex;justify-
   <ul id="players"></ul>
   <p class="msg" id="lobbyMsg" role="status"></p>
   <div class="big" id="countdown" role="alert" hidden></div>
+  <div id="game" hidden style="display:flex;flex-direction:column;gap:14px"></div>
   <button class="btn red" id="start" disabled>Rozpocznij grę</button>
   <button class="back" id="leave"></button>
 </section>
@@ -162,7 +163,7 @@ async function run(msg,fn){if(busy)return;busy=true;msg.textContent='Chwileczkę
 
 /* lista pokoi */
 function renderList(){
-  const ul=$('#rooms'),open=rooms.filter(r=>fresh(r)&&!expired(r));ul.textContent='';
+  const ul=$('#rooms'),open=rooms.filter(r=>fresh(r)&&!expired(r)&&!r.game);ul.textContent='';
   for(const r of open){
     const li=document.createElement('li'),b=document.createElement('button'),a=document.createElement('span'),n=document.createElement('small'),c=document.createElement('span');
     li.className='room';a.textContent=(r.hash?'🔒 ':'')+'Pokój gracza '+r.host;n.textContent=r.hash?'Wymaga hasła':'Otwarty';a.append(n);
@@ -197,6 +198,7 @@ $('#pass').onsubmit=e=>{e.preventDefault();const msg=$('#passMsg');run(msg,async
 async function enter(code,nick,msg){
   const ref=db.doc('rooms/'+code),r=(await ref.get()).data();
   if(!r||!fresh(r)||expired(r)){msg.textContent='Nie ma takiego pokoju.';return}
+  if(r.game){msg.textContent='W tym pokoju trwa gra. Spróbuj po rundzie.';return}
   const there=(await ref.collection('players').get()).docs.map(d=>d.data()).filter(fresh);
   if(there.length>=r.max){msg.textContent='Ten pokój jest pełny.';return}
   const player={nick,joined:Date.now(),seen:Date.now()};
@@ -227,14 +229,16 @@ function openLobby(code,r,player,host){
   go('lobby');$('#roomCode').textContent=code;$('#leave').textContent=host?'← Zamknij pokój':'← Wyjdź z pokoju';
   $('#start').hidden=!host;renderLobby();
   cur.unsubs.push(ref.collection('players').onSnapshot(q=>{if(room!==cur)return;
-    cur.players=q.docs.map(d=>({id:d.id,...d.data()}));renderLobby()},e=>$('#lobbyMsg').textContent=errText(e)));
-  cur.unsubs.push(ref.onSnapshot(s=>{if(room===cur&&!s.exists&&!s.metadata.fromCache){
+    cur.players=q.docs.map(d=>({id:d.id,...d.data()}));renderLobby();autoReveal()},e=>$('#lobbyMsg').textContent=errText(e)));
+  cur.unsubs.push(ref.onSnapshot(s=>{if(room===cur&&s.exists){const d=s.data();cur.game=d.game||null;cur.lastJoin=Math.max(cur.lastJoin,d.lastJoin);renderLobby();autoReveal()}
+    if(room===cur&&!s.exists&&!s.metadata.fromCache){
     const idle=Date.now()-(cur.doomed||0)<15000; /* odliczanie dopiero co trwało */leave('menu');$('#menuMsg').textContent=idle?CLOSED:'Gospodarz zamknął pokój.'}}));
   cur.timer=setInterval(beat,BEAT);cur.clock=setInterval(tick,500);tick();
 }
 /* zapisy po kolei, żeby się nie nakładały */
 function write(cur,fn){cur.queue=cur.queue.then(()=>room===cur?fn():null).catch(()=>{})}
 function beat(){const cur=room;if(!cur)return;
+  if(cur.game)cur.lastJoin=Date.now();
   write(cur,()=>cur.ref.collection('players').doc(me).set({...cur.player,seen:Date.now()}));
   if(cur.host)write(cur,()=>cur.ref.update({seen:Date.now(),count:cur.count,lastJoin:cur.lastJoin}));
   renderLobby()}
@@ -250,13 +254,15 @@ function renderLobby(){
     a.textContent=p.nick+(p.id===me?' (Ty)':'');b.textContent=p.nick===cur.r.host&&p.joined===list[0].joined?'Gospodarz':'';li.append(a,b);ul.append(li)}
   const n=Math.max(1,Math.min(list.length,cur.r.max));
   $('#info').textContent=(cur.r.hash?'🔒 Z hasłem · ':'')+'Gracze: '+n+'/'+cur.r.max+' · Impostorzy: '+cur.r.imp;
-  $('#lobbyMsg').textContent=n<3?'Do rozpoczęcia gry potrzeba minimum 3 graczy.':(cur.host?'Komplet do startu! Samą rozgrywkę dodamy w następnym kroku.':'Czekamy na gospodarza.');
+  if(!cur.game)$('#lobbyMsg').textContent=n<3?'Do rozpoczęcia gry potrzeba minimum 3 graczy.':(cur.host?'Komplet do startu!':'Czekamy na gospodarza.');
   if(cur.host&&(cur.count!==n||cur.savedJoin!==cur.lastJoin)){cur.count=n;cur.savedJoin=cur.lastJoin;write(cur,()=>cur.ref.update({count:n,lastJoin:cur.lastJoin,seen:Date.now()}))}
-  cur.n=n;tick();
+  $('#start').disabled=n<3||!!cur.starting;
+  cur.n=n;renderGame();tick();
 }
 /* bezczynne lobby: czas od ostatniego dołączenia zależy od liczby graczy, potem 10 sekund */
 function tick(){
   const cur=room;if(!cur)return;
+  if(cur.game){$('#countdown').hidden=true;return} /* w trakcie gry lobby nie wygasa */
   const left=cur.lastJoin+limit(cur.n)+COUNT-Date.now(),box=$('#countdown'),on=left<=COUNT;
   const was=!box.hidden;box.hidden=!on;if(!on){if(was)renderLobby();return}
   cur.doomed=Date.now();
@@ -270,6 +276,81 @@ function leave(to,destroy){
     else await cur.ref.collection('players').doc(me).delete()}).catch(()=>{});
   go(to)}
 $('#leave').onclick=()=>leave('menu');
+
+/* ===== rozgrywka ===== */
+const pickN=n=>crypto.getRandomValues(new Uint32Array(1))[0]%n;
+async function setGame(cur,game){cur.lastJoin=Date.now();await cur.ref.update({game,lastJoin:cur.lastJoin,seen:Date.now()});cur.game=game;renderLobby()}
+async function startRound(){
+  const cur=room;if(!cur||!cur.host||cur.starting)return;cur.starting=true;$('#start').disabled=true;
+  try{
+    const {HASLA}=await import('./hasla.js');
+    const who=cur.players.filter(p=>p.id===me||fresh(p)).sort((a,b)=>a.joined-b.joined).slice(0,cur.r.max).map(p=>({id:p.id,nick:p.nick}));
+    if(who.length<3)return;
+    const h=HASLA[pickN(HASLA.length)],pool=who.map(p=>p.id),imps=[];
+    for(let i=who.length>=5?cur.r.imp:1;i>0;i--)imps.push(pool.splice(pickN(pool.length),1)[0]);
+    const round=rand(ABC,8);
+    await db.roles.add(who.map(p=>{const imp=imps.includes(p.id);return{room:cur.code,round,uid:p.id,impostor:imp,text:imp?h.podpowiedz:h.haslo}}));
+    cur.secret={imps,word:h.haslo};
+    await setGame(cur,{phase:'play',round,who,first:who[pickN(who.length)].nick});
+  }catch(e){console.error(e);$('#lobbyMsg').textContent=errText(e)}
+  finally{cur.starting=false;if(room===cur)renderLobby()}
+}
+$('#start').onclick=startRound;
+
+const votes=cur=>{const g=cur.game,out={};for(const p of cur.players){const [r,id]=(p.vote||'').split(':');if(r===g.round&&g.who.some(w=>w.id===p.id))out[p.id]=id}return out};
+async function reveal(){
+  const cur=room;if(!cur||!cur.host||!cur.secret||!cur.game||cur.game.phase!=='vote'||cur.revealing)return;cur.revealing=true;
+  const tally={};Object.values(votes(cur)).forEach(id=>tally[id]=(tally[id]||0)+1);
+  const top=Math.max(0,...Object.values(tally)),best=Object.keys(tally).filter(id=>tally[id]===top);
+  const nick=id=>(cur.game.who.find(w=>w.id===id)||{}).nick;
+  try{await setGame(cur,{...cur.game,phase:'end',word:cur.secret.word,imps:cur.secret.imps.map(nick),
+    out:best.length===1?nick(best[0]):null,won:best.length===1&&cur.secret.imps.includes(best[0])})}
+  catch(e){$('#lobbyMsg').textContent=errText(e)}finally{cur.revealing=false}
+}
+function autoReveal(){
+  const cur=room;if(!cur||!cur.host||!cur.game||cur.game.phase!=='vote')return;
+  const v=votes(cur),active=cur.game.who.filter(w=>cur.players.some(p=>p.id===w.id&&(p.id===me||fresh(p))));
+  if(active.length&&active.every(w=>v[w.id]))reveal();
+}
+async function loadCard(cur){
+  const round=cur.game.round;if(cur.cardFor===round)return;cur.cardFor=round;cur.card=null;
+  try{cur.card=await db.roles.mine(cur.code,round,me)}catch(e){console.error(e);cur.cardFor=null}
+  if(room===cur)renderGame();
+}
+function renderGame(){
+  const cur=room,box=$('#game');if(!cur)return;const g=cur.game;
+  box.hidden=!g;$('#players').hidden=!!g;$('#info').hidden=!!g;$('#start').hidden=!cur.host||!!g;
+  if(!g){box.textContent='';box.dataset.key='';return}
+  $('#lobbyMsg').textContent='';
+  if(g.phase!=='end')loadCard(cur);
+  const v=votes(cur),mine=v[me],count=Object.keys(v).length;
+  const key=JSON.stringify([cur.code,g.round,g.phase,cur.card,mine,count]);
+  if(box.dataset.key===key)return;box.dataset.key=key;box.textContent='';
+  const add=(tag,text,cls)=>{const e=document.createElement(tag);e.textContent=text;if(cls)e.className=cls;box.append(e);return e};
+  const button=(text,cls,fn)=>{const b=add('button',text,'btn '+cls);b.type='button';b.onclick=fn;return b};
+  const inGame=g.who.some(w=>w.id===me);
+  if(g.phase==='end'){
+    add('h2',g.won?'Gracze wygrali! 🎉':'Impostor wygrał! 😈');
+    add('p',g.out?'Wyrzucony: '+g.out:'Remis lub brak głosów, nikt nie wylatuje.','note');
+    add('p','Impostor: '+g.imps.join(', '),'note');add('p','Hasło: '+g.word,'note');
+    if(cur.host){button('Następna runda','red',startRound);button('Wróć do poczekalni','white',()=>setGame(cur,null))}
+    else add('p','Czekamy na gospodarza.','note');
+    return}
+  if(!inGame){add('p','Runda trwa. Dołączysz w następnej.','note');return}
+  const c=cur.card;
+  add('p',!c?'Losowanie…':c.impostor?'JESTEŚ IMPOSTOREM! Twoja podpowiedź:':'Twoje hasło:','note');
+  if(c){const w=add('p',c.text,'big');w.style.letterSpacing='0';w.style.fontSize='2.2rem'}
+  if(g.phase==='play'){
+    add('p','Zaczyna: '+g.first+'. Po kolei mówcie po jednym skojarzeniu, a potem głosujcie.','note');
+    if(cur.host)button('Przejdź do głosowania','yellow',()=>setGame(cur,{...g,phase:'vote'}));
+  }else{
+    add('p','Kto jest impostorem? Głosy: '+count+'/'+g.who.length,'note');
+    for(const w of g.who)if(w.id!==me)button(w.nick+(mine===w.id?' ✔':''),mine===w.id?'red':'white',
+      ()=>db.collection('rooms/'+cur.code+'/players').doc(me).update({vote:g.round+':'+w.id}).then(()=>{
+        const p=cur.players.find(x=>x.id===me);if(p)p.vote=g.round+':'+w.id;renderGame();autoReveal()}).catch(e=>$('#lobbyMsg').textContent=errText(e)));
+    if(cur.host)button('Pokaż wynik','yellow',reveal);
+  }
+}
 </script>
 </body>
 </html>

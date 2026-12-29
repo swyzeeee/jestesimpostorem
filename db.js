@@ -69,6 +69,7 @@ export async function connect() {
 
   function playerRef(room, uid) {
     return {
+      update: async v => check(await sb.from('players').update(v).eq('room', room).eq('uid', uid)),
       set: async v => check(await sb.from('players').upsert({ ...v, room, uid }, { onConflict: 'room,uid' })),
       delete: async () => check(await sb.from('players').delete().eq('room', room).eq('uid', uid))
     };
@@ -86,6 +87,14 @@ export async function connect() {
 
   return {
     uid: session.user.id,
+    roles: {
+      add: async rows => check(await sb.from('roles').insert(rows)),
+      mine: async (room, round, uid) => {
+        const row = check(await sb.from('roles').select('impostor,text').match({ room, round, uid }).maybeSingle());
+        if (!row) throw new Error('Brak karty');
+        return row;
+      }
+    },
     doc: path => { const p = path.split('/'); return p.length === 2 ? roomRef(p[1]) : playerRef(p[1], p[3]); },
     collection: path => { const p = path.split('/'); return p.length === 1 ? roomsRef() : playersRef(p[1]); }
   };
