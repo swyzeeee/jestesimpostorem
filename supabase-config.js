@@ -1,3 +1,3 @@
 // Wklej dane swojego projektu Supabase (patrz README.md, krok 3).
-export const SUPABASE_URL = 'WKLEJ';  // np. https://abcdefgh.supabase.co
-export const SUPABASE_KEY = 'WKLEJ';  // klucz "publishable" (lub "anon"). NIGDY "secret" / "service_role"!
+export const SUPABASE_URL = 'https://hfvngyblbemqgahrwytm.supabase.co';
+export const SUPABASE_KEY = 'sb_publishable_DaVzDPPSa-FsrbMmyaU-Uw_WkNGobYr';
