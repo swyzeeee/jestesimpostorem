@@ -19,6 +19,9 @@ export async function connect() {
     session = data.session;
   }
 
+  let token = session.access_token;
+  sb.auth.onAuthStateChange((_, s) => { if (s) token = s.access_token; });
+
   const check = ({ data, error }) => {
     if (!error) return data;
     if (error.code === '42501') throw Object.assign(new Error(error.message), { code: 'permission-denied' });
@@ -87,6 +90,11 @@ export async function connect() {
 
   return {
     uid: session.user.id,
+    // zamykanie karty: keepalive pozwala dokończyć żądanie po zniknięciu strony
+    bye: room => {
+      fetch(SUPABASE_URL + '/rest/v1/players?room=eq.' + encodeURIComponent(room) + '&uid=eq.' + session.user.id,
+        { method: 'DELETE', keepalive: true, headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + token } }).catch(() => {});
+    },
     roles: {
       add: async rows => check(await sb.from('roles').insert(rows)),
       mine: async (room, round, uid) => {

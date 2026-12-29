@@ -276,6 +276,7 @@ function leave(to,destroy){
     else await cur.ref.collection('players').doc(me).delete()}).catch(()=>{});
   go(to)}
 $('#leave').onclick=()=>leave('menu');
+addEventListener('pagehide',()=>{if(room&&db)db.bye(room.code)});
 
 /* ===== rozgrywka ===== */
 const pickN=n=>crypto.getRandomValues(new Uint32Array(1))[0]%n;
