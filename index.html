@@ -281,19 +281,19 @@ $('#leave').onclick=()=>leave('menu');
 const pickN=n=>crypto.getRandomValues(new Uint32Array(1))[0]%n;
 async function setGame(cur,game){cur.lastJoin=Date.now();await cur.ref.update({game,lastJoin:cur.lastJoin,seen:Date.now()});cur.game=game;renderLobby()}
 async function startRound(){
-  const cur=room;if(!cur||!cur.host||cur.starting)return;cur.starting=true;$('#start').disabled=true;
+  const cur=room;if(!cur||!cur.host||cur.starting)return;cur.starting=true;$('#start').disabled=true;let fail='';
   try{
     const {HASLA}=await import('./hasla.js');
     const who=cur.players.filter(p=>p.id===me||fresh(p)).sort((a,b)=>a.joined-b.joined).slice(0,cur.r.max).map(p=>({id:p.id,nick:p.nick}));
-    if(who.length<3)return;
+    if(who.length<3){fail='Za mało aktywnych graczy.';return}
     const h=HASLA[pickN(HASLA.length)],pool=who.map(p=>p.id),imps=[];
     for(let i=who.length>=5?cur.r.imp:1;i>0;i--)imps.push(pool.splice(pickN(pool.length),1)[0]);
     const round=rand(ABC,8);
     await db.roles.add(who.map(p=>{const imp=imps.includes(p.id);return{room:cur.code,round,uid:p.id,impostor:imp,text:imp?h.podpowiedz:h.haslo}}));
     cur.secret={imps,word:h.haslo};
     await setGame(cur,{phase:'play',round,who,first:who[pickN(who.length)].nick});
-  }catch(e){console.error(e);$('#lobbyMsg').textContent=errText(e)}
-  finally{cur.starting=false;if(room===cur)renderLobby()}
+  }catch(e){console.error(e);fail='Błąd startu: '+(e.message||e)+(e.code?' ['+e.code+']':'')}
+  finally{cur.starting=false;if(room===cur){renderLobby();if(fail)$('#lobbyMsg').textContent=fail}}
 }
 $('#start').onclick=startRound;
 
