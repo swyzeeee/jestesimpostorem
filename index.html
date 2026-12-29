@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Jesteś Impostorem!</title>
+<link rel="icon" href="logo.png">
+<style>
+@font-face{font-family:Fredoka;font-weight:300 700;font-display:swap;src:url(fonts/fredoka.woff2) format('woff2');unicode-range:U+0000-00FF,U+2000-206F,U+2190-2193}
+@font-face{font-family:Fredoka;font-weight:300 700;font-display:swap;src:url(fonts/fredoka-ext.woff2) format('woff2');unicode-range:U+0100-024F,U+1E00-1EFF}
+:root{--ink:#07060f;--panel:#201c46;--line:#3d3778;--text:#fff;--muted:#bdb8e6;--red:#e8101c;--white:#f1f3fa;--yellow:#ffc933}
+*{box-sizing:border-box;margin:0;padding:0}
+[hidden]{display:none!important}
+html{background:#15122f}
+body{min-height:100vh;min-height:100dvh;font-family:Fredoka,system-ui,sans-serif;color:var(--text);
+  background:radial-gradient(ellipse at 50% 15%,#38307a 0,#15122f 65%) #15122f;
+  display:flex;justify-content:center;padding:max(20px,env(safe-area-inset-top)) 16px max(20px,env(safe-area-inset-bottom));-webkit-tap-highlight-color:transparent}
+main{width:100%;max-width:860px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(24px,5vh,48px)}
+.logo{width:min(92%,500px,75vh);height:auto;filter:drop-shadow(0 10px 18px rgba(0,0,0,.45));animation:float 4s ease-in-out infinite}
+@keyframes float{50%{transform:translateY(-6px)}}
+.tiles{width:100%;max-width:440px;display:grid;gap:16px}
+button{font:inherit;cursor:pointer;color:inherit;border:3px solid var(--ink);touch-action:manipulation}
+.tile,.btn{border-radius:20px;box-shadow:0 6px 0 var(--ink);transition:transform .1s,box-shadow .1s,filter .15s}
+.tile:hover,.btn:not(:disabled):hover{filter:brightness(1.08);transform:translateY(-2px);box-shadow:0 8px 0 var(--ink)}
+.tile:active,.btn:not(:disabled):active{transform:translateY(5px);box-shadow:0 1px 0 var(--ink)}
+:focus-visible{outline:3px solid var(--yellow);outline-offset:3px}
+.tile{display:flex;align-items:center;gap:16px;padding:18px 20px;text-align:left;min-height:86px}
+.tile svg{width:42px;height:42px;flex:none;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.tile b{display:block;font-size:1.3rem;font-weight:700;line-height:1.15}
+.tile span{display:block;font-size:.92rem;margin-top:3px;font-weight:500;opacity:.85}
+.red{background:var(--red)}.white{background:var(--white);color:#1b1740}.yellow{background:var(--yellow);color:#1b1740}
+@media (min-width:700px) and (min-height:520px){
+  .tiles{grid-template-columns:repeat(3,1fr);max-width:820px}
+  .tile{flex-direction:column;text-align:center;justify-content:center;padding:28px 14px;min-height:200px}
+  .tile svg{width:58px;height:58px}
+}
+/* telefon poziomo */
+@media (max-height:519px) and (min-width:600px){
+  main{gap:20px}.logo{width:min(60%,360px)}
+  .tiles{grid-template-columns:repeat(3,1fr);max-width:820px}
+  .tile{flex-direction:column;text-align:center;gap:8px;padding:14px 10px}.tile b{font-size:1.1rem}.tile span{display:none}
+}
+.panel{width:100%;max-width:440px;background:var(--panel);border:3px solid var(--ink);border-radius:24px;box-shadow:0 8px 0 var(--ink);padding:24px;display:flex;flex-direction:column;gap:16px}
+h2{font-size:1.6rem;text-align:center}
+label{display:flex;flex-direction:column;gap:6px;font-weight:600;color:var(--muted)}
+input,select{font:inherit;font-size:1.15rem;width:100%;padding:12px 14px;border-radius:14px;border:3px solid var(--line);background:#15122f;color:var(--text)}
+input.code{text-align:center;text-transform:uppercase;letter-spacing:.35em;font-size:1.8rem;font-weight:700}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.btn{padding:14px;font-size:1.2rem;font-weight:700}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.back{background:none;border:0;color:var(--muted);padding:10px;font-weight:600}
+#menuMsg:empty{display:none}
+.msg{text-align:center;color:var(--yellow);min-height:1.3em}
+.note{text-align:center;color:var(--muted);line-height:1.45}
+.big{font-size:2.8rem;font-weight:700;letter-spacing:.2em;text-align:center;color:var(--yellow);user-select:all}
+ul{list-style:none}ul{display:flex;flex-direction:column;gap:8px}
+li button{width:100%;display:flex;justify-content:space-between;align-items:center;gap:12px;background:none;border:0;text-align:left;font-weight:600}
+li.room{padding:0}li.room button{padding:12px 16px;border-radius:14px}li.room button:hover{background:var(--line)}
+li small{display:block;color:var(--muted);font-weight:500}li span{overflow-wrap:anywhere}
+li{background:#15122f;border-radius:14px;padding:12px 16px;display:flex;justify-content:space-between;font-weight:600}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<h1 style="display:contents">
+<img class="logo" src="logo.png" alt="Jesteś Impostorem!" width="1200" height="381"></h1>
+
+<p class="msg" id="menuMsg" role="status" style="margin:-12px 0"></p>
+
+<nav class="tiles" id="menu">
+  <button class="tile white" data-go="list">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-4 3-6 6.500-6s6.5 2 6.500 6M16 4.8a3.5 3.5 0 010 6.4M18 14.5c2.2.8 3.500 2.700 3.500 5.500"/></svg>
+    <div><b>Dołącz do pokoju</b><span>Wybierz pokój z listy</span></div></button>
+  <button class="tile red" data-go="create">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.500"/><path d="M12 7.500v9M7.500 12h9"/></svg>
+    <div><b>Stwórz pokój</b><span>Załóż grę dla znajomych</span></div></button>
+  <button class="tile yellow" data-go="join">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="7.500" cy="15.500" r="4.500"/><path d="M11 12l9-9M16 7l3 3M13.500 9.500l2.500 2.500"/></svg>
+    <div><b>Dołącz z kodem</b><span>Masz kod? Wpisz go</span></div></button>
+</nav>
+
+<section class="panel" id="list" hidden>
+  <h2>Dołącz do pokoju</h2>
+  <label>Twój nick<input class="nick" maxlength="14" autocomplete="nickname" placeholder="np. Ola"></label>
+  <p class="msg" id="listMsg" role="status"></p>
+  <ul id="rooms"></ul>
+  <button class="back" data-go="menu">← Wróć do menu</button>
+</section>
+
+<form class="panel" id="pass" hidden>
+  <h2>Pokój z hasłem 🔒</h2>
+  <p class="note" id="passRoom"></p>
+  <label>Hasło<input type="password" id="passInput" maxlength="30" required autocomplete="off"></label>
+  <button class="btn white">Wejdź</button>
+  <p class="msg" id="passMsg" role="status"></p>
+  <button type="button" class="back" data-go="list">← Wróć do listy</button>
+</form>
+
+<form class="panel" id="create" hidden>
+  <h2>Stwórz pokój</h2>
+  <label>Twój nick<input class="nick" maxlength="14" required autocomplete="nickname" placeholder="np. Kuba"></label>
+  <div class="row">
+    <label>Graczy<select id="max"><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option selected>8</option><option>9</option><option>10</option><option>11</option><option>12</option></select></label>
+    <label>Impostorów<select id="imp"><option>1</option><option>2</option></select></label>
+  </div>
+  <label>Hasło (opcjonalne)<input type="password" id="newPass" maxlength="30" autocomplete="new-password" placeholder="Zostaw puste, jeśli bez hasła"></label>
+  <button class="btn red">Stwórz</button>
+  <p class="msg" id="createMsg" role="status"></p>
+  <button type="button" class="back" data-go="menu">← Wróć do menu</button>
+</form>
+
+<form class="panel" id="join" hidden>
+  <h2>Dołącz z kodem</h2>
+  <label>Twój nick<input class="nick" maxlength="14" required autocomplete="nickname" placeholder="np. Ola"></label>
+  <label>Kod pokoju<input class="code" id="code" maxlength="5" minlength="5" required autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="•••••"></label>
+  <button class="btn yellow">Dołącz</button>
+  <p class="msg" id="joinMsg" role="status"></p>
+  <button type="button" class="back" data-go="menu">← Wróć do menu</button>
+</form>
+
+<section class="panel" id="lobby" hidden>
+  <h2>Poczekalnia</h2>
+  <p class="note">Kod pokoju</p>
+  <div class="big" id="roomCode"></div>
+  <p class="note" id="info"></p>
+  <ul id="players"></ul>
+  <p class="msg" id="lobbyMsg" role="status"></p>
+  <div class="big" id="countdown" role="alert" hidden></div>
+  <button class="btn red" id="start" disabled>Rozpocznij grę</button>
+  <button class="back" id="leave"></button>
+</section>
+</main>
+<script>
+const $=s=>document.querySelector(s), views=['menu','list','pass','create','join','lobby'];
+let me='';
+const STALE=150000, BEAT=30000, IDLE=300000, IDLE_SMALL=900000, COUNT=10000, CLOSED='Lobby zostało zamknięte, bo gra nie wystartowała na czas.';
+const OFFLINE='Nie można połączyć z serwerem gry. Sprawdź internet i odśwież stronę.';
+let db=null, ready=false, room=null, rooms=[], stopList=null, picked=null, busy=false, view='menu';
+const dbReady=(async()=>{try{db=await (await import('./db.js')).connect();if(db)me=db.uid}catch(e){console.error(e);db=null}ready=true;return db})();
+
+function go(id){view=id;views.forEach(v=>$('#'+v).hidden=v!==id);document.querySelectorAll('.msg').forEach(m=>m.textContent='');scrollTo(0,0);
+  if(id==='list')openList();else if(id!=='pass'&&stopList){stopList();stopList=null}}
+document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go));
+
+let saved='';try{saved=localStorage.getItem('nick')||''}catch(e){}
+const nicks=document.querySelectorAll('.nick');
+nicks.forEach(i=>{i.value=saved;i.oninput=()=>{nicks.forEach(o=>o.value=i.value);try{localStorage.setItem('nick',i.value)}catch(e){}}});
+
+const rand=(abc,n)=>Array.from(crypto.getRandomValues(new Uint8Array(n)),x=>abc[x%abc.length]).join('');
+const ABC='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+async function hash(salt,pw){const d=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(salt+':'+pw));return Array.from(new Uint8Array(d),b=>b.toString(16).padStart(2,'0')).join('')}
+const fresh=x=>Date.now()-x.seen<STALE;
+const limit=n=>n>=3?IDLE:IDLE_SMALL; /* 3+ graczy: 5 min, 1-2: 15 min */
+const expired=r=>Date.now()>=r.lastJoin+limit(r.count)+COUNT;
+const errText=e=>e&&e.code==='permission-denied'?'Serwer odrzucił tę akcję. Sprawdź ustawienia bazy w Supabase.':'Coś poszło nie tak. Spróbuj ponownie.';
+
+/* jedna akcja naraz */
+async function run(msg,fn){if(busy)return;busy=true;msg.textContent='Chwileczkę…';
+  try{if(!await dbReady){msg.textContent=OFFLINE;return}msg.textContent='';await fn()}
+  catch(e){msg.textContent=errText(e)}finally{busy=false}}
+
+/* lista pokoi */
+function renderList(){
+  const ul=$('#rooms'),open=rooms.filter(r=>fresh(r)&&!expired(r));ul.textContent='';
+  for(const r of open){
+    const li=document.createElement('li'),b=document.createElement('button'),a=document.createElement('span'),n=document.createElement('small'),c=document.createElement('span');
+    li.className='room';a.textContent=(r.hash?'🔒 ':'')+'Pokój gracza '+r.host;n.textContent=r.hash?'Wymaga hasła':'Otwarty';a.append(n);
+    c.textContent=r.count+'/'+r.max;b.append(a,c);b.onclick=()=>pick(r.id);li.append(b);ul.append(li)}
+  if(!open.length)$('#listMsg').textContent='Nie ma teraz otwartych pokoi.';
+  else if($('#listMsg').textContent==='Nie ma teraz otwartych pokoi.')$('#listMsg').textContent='';
+}
+async function openList(){
+  const msg=$('#listMsg');$('#rooms').textContent='';msg.textContent='Szukam pokoi…';
+  if(!await dbReady){msg.textContent=OFFLINE;return}
+  if(view!=='list'&&view!=='pass')return;
+  if(stopList){renderList();return}
+  stopList=db.collection('rooms').onSnapshot(q=>{rooms=q.docs.map(d=>({id:d.id,...d.data()}));msg.textContent='';if(view==='list')renderList()},
+    e=>{msg.textContent=errText(e);stopList=null});
+}
+setInterval(()=>{if(view==='list'&&stopList&&rooms.length)renderList()},BEAT);
+
+function pick(code){
+  const r=rooms.find(x=>x.id===code),nick=$('#list .nick').value.trim();
+  if(!nick){$('#listMsg').textContent='Najpierw wpisz swój nick.';$('#list .nick').focus();return}
+  if(!r)return;
+  if(r.hash){picked=code;go('pass');$('#passRoom').textContent='Pokój gracza '+r.host;$('#passInput').value='';$('#passInput').focus()}
+  else run($('#listMsg'),()=>enter(code,nick,$('#listMsg')));
+}
+$('#pass').onsubmit=e=>{e.preventDefault();const msg=$('#passMsg');run(msg,async()=>{
+  const r=(await db.doc('rooms/'+picked).get()).data();
+  if(!r){msg.textContent='Ten pokój już nie istnieje.';return}
+  if(await hash(r.salt,$('#passInput').value)!==r.hash){msg.textContent='Złe hasło. Spróbuj jeszcze raz.';return}
+  await enter(picked,$('#list .nick').value.trim(),msg)})};
+
+/* dołączanie */
+async function enter(code,nick,msg){
+  const ref=db.doc('rooms/'+code),r=(await ref.get()).data();
+  if(!r||!fresh(r)||expired(r)){msg.textContent='Nie ma takiego pokoju.';return}
+  const there=(await ref.collection('players').get()).docs.map(d=>d.data()).filter(fresh);
+  if(there.length>=r.max){msg.textContent='Ten pokój jest pełny.';return}
+  const player={nick,joined:Date.now(),seen:Date.now()};
+  await ref.collection('players').doc(me).set(player);
+  openLobby(code,r,player,false);
+}
+$('#join').onsubmit=e=>{e.preventDefault();const msg=$('#joinMsg'),nick=$('#join .nick').value.trim();
+  if(!nick){msg.textContent='Wpisz swój nick.';return}
+  run(msg,()=>enter($('#code').value,nick,msg))};
+$('#code').oninput=e=>e.target.value=e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,'');
+
+/* tworzenie */
+$('#max').onchange=()=>{const two=$('#imp').options[1];two.disabled=+$('#max').value<5;if(two.disabled)$('#imp').value='1'};
+$('#create').onsubmit=e=>{e.preventDefault();const msg=$('#createMsg'),nick=$('#create .nick').value.trim();
+  if(!nick){msg.textContent='Wpisz swój nick.';return}
+  run(msg,async()=>{
+    const code=rand(ABC,5),salt=rand(ABC,12),pw=$('#newPass').value,player={nick,joined:Date.now(),seen:Date.now()};
+    const r={owner:me,host:nick,max:+$('#max').value,imp:+$('#imp').value,salt,hash:pw?await hash(salt,pw):'',count:1,lastJoin:player.joined,seen:Date.now()};
+    await db.doc('rooms/'+code).set(r);
+    await db.doc('rooms/'+code+'/players/'+me).set(player);
+    $('#newPass').value='';openLobby(code,r,player,true)})};
+
+/* poczekalnia */
+function openLobby(code,r,player,host){
+  const ref=db.doc('rooms/'+code);
+  room={code,ref,host,r,player,players:[],unsubs:[],queue:Promise.resolve(),count:1,lastJoin:player.joined,savedJoin:r.lastJoin};
+  const cur=room;
+  go('lobby');$('#roomCode').textContent=code;$('#leave').textContent=host?'← Zamknij pokój':'← Wyjdź z pokoju';
+  $('#start').hidden=!host;renderLobby();
+  cur.unsubs.push(ref.collection('players').onSnapshot(q=>{if(room!==cur)return;
+    cur.players=q.docs.map(d=>({id:d.id,...d.data()}));renderLobby()},e=>$('#lobbyMsg').textContent=errText(e)));
+  cur.unsubs.push(ref.onSnapshot(s=>{if(room===cur&&!s.exists&&!s.metadata.fromCache){
+    const idle=Date.now()-(cur.doomed||0)<15000; /* odliczanie dopiero co trwało */leave('menu');$('#menuMsg').textContent=idle?CLOSED:'Gospodarz zamknął pokój.'}}));
+  cur.timer=setInterval(beat,BEAT);cur.clock=setInterval(tick,500);tick();
+}
+/* zapisy po kolei, żeby się nie nakładały */
+function write(cur,fn){cur.queue=cur.queue.then(()=>room===cur?fn():null).catch(()=>{})}
+function beat(){const cur=room;if(!cur)return;
+  write(cur,()=>cur.ref.collection('players').doc(me).set({...cur.player,seen:Date.now()}));
+  if(cur.host)write(cur,()=>cur.ref.update({seen:Date.now(),count:cur.count,lastJoin:cur.lastJoin}));
+  renderLobby()}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)beat()});
+function renderLobby(){
+  const cur=room;if(!cur)return;
+  const list=cur.players.filter(p=>p.id===me||fresh(p)).sort((a,b)=>a.joined-b.joined||a.id.localeCompare(b.id));
+  if(!cur.host&&list.findIndex(p=>p.id===me)>=cur.r.max){leave('list');setTimeout(()=>$('#listMsg').textContent='Ten pokój jest pełny.',600);return}
+  cur.lastJoin=Math.max(cur.lastJoin,...list.map(p=>p.joined));
+  const ul=$('#players');ul.textContent='';
+  for(const p of list.slice(0,cur.r.max)){
+    const li=document.createElement('li'),a=document.createElement('span'),b=document.createElement('span');
+    a.textContent=p.nick+(p.id===me?' (Ty)':'');b.textContent=p.nick===cur.r.host&&p.joined===list[0].joined?'Gospodarz':'';li.append(a,b);ul.append(li)}
+  const n=Math.max(1,Math.min(list.length,cur.r.max));
+  $('#info').textContent=(cur.r.hash?'🔒 Z hasłem · ':'')+'Gracze: '+n+'/'+cur.r.max+' · Impostorzy: '+cur.r.imp;
+  $('#lobbyMsg').textContent=n<3?'Do rozpoczęcia gry potrzeba minimum 3 graczy.':(cur.host?'Komplet do startu! Samą rozgrywkę dodamy w następnym kroku.':'Czekamy na gospodarza.');
+  if(cur.host&&(cur.count!==n||cur.savedJoin!==cur.lastJoin)){cur.count=n;cur.savedJoin=cur.lastJoin;write(cur,()=>cur.ref.update({count:n,lastJoin:cur.lastJoin,seen:Date.now()}))}
+  cur.n=n;tick();
+}
+/* bezczynne lobby: czas od ostatniego dołączenia zależy od liczby graczy, potem 10 sekund */
+function tick(){
+  const cur=room;if(!cur)return;
+  const left=cur.lastJoin+limit(cur.n)+COUNT-Date.now(),box=$('#countdown'),on=left<=COUNT;
+  const was=!box.hidden;box.hidden=!on;if(!on){if(was)renderLobby();return}
+  cur.doomed=Date.now();
+  if(left>0){box.textContent=Math.ceil(left/1000);$('#lobbyMsg').textContent='Gra nie wystartowała. Lobby zaraz zniknie!';return}
+  leave('menu',true);$('#menuMsg').textContent=CLOSED;
+}
+function leave(to,destroy){
+  const cur=room;if(!cur)return;room=null;clearInterval(cur.timer);clearInterval(cur.clock);$('#countdown').hidden=true;cur.unsubs.forEach(u=>u());
+  cur.queue.then(async()=>{
+    if(cur.host||destroy){await cur.ref.delete();for(const p of cur.players)await cur.ref.collection('players').doc(p.id).delete()}
+    else await cur.ref.collection('players').doc(me).delete()}).catch(()=>{});
+  go(to)}
+$('#leave').onclick=()=>leave('menu');
+</script>
+</body>
+</html>
